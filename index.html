@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>影片擷取照片工具</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #0b1020;
+      --panel: rgba(255,255,255,0.08);
+      --panel-2: rgba(255,255,255,0.05);
+      --text: #f4f7fb;
+      --muted: #b7c1d1;
+      --line: rgba(255,255,255,0.12);
+      --accent: #7cc4ff;
+      --good: #7ce6b0;
+      --warn: #ffd27d;
+      --bad: #ff9aa2;
+      --shadow: 0 12px 40px rgba(0,0,0,0.25);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f4f7fb;
+        --panel: rgba(255,255,255,0.92);
+        --panel-2: rgba(255,255,255,0.72);
+        --text: #182334;
+        --muted: #56657d;
+        --line: rgba(24,35,52,0.10);
+        --accent: #216bff;
+        --good: #14804a;
+        --warn: #9a6700;
+        --bad: #c73947;
+        --shadow: 0 12px 32px rgba(15,23,42,0.08);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(124,196,255,0.18), transparent 22%),
+        radial-gradient(circle at bottom right, rgba(124,230,176,0.16), transparent 18%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 14px 40px;
+    }
+
+    .app {
+      max-width: 860px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      overflow: hidden;
+    }
+
+    .section {
+      padding: 16px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      line-height: 1.15;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 18px;
+    }
+
+    p, li {
+      line-height: 1.55;
+    }
+
+    .sub {
+      color: var(--muted);
+      margin: 0;
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .meta-grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    }
+
+    .meta-item {
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .meta-label {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .meta-value {
+      font-size: 14px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button,
+    .file-label {
+      appearance: none;
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      background: linear-gradient(180deg, rgba(124,196,255,0.24), rgba(124,196,255,0.15));
+      color: var(--text);
+      border: 1px solid rgba(124,196,255,0.35);
+      min-height: 48px;
+      text-align: center;
+    }
+
+    button.secondary {
+      background: var(--panel-2);
+      border-color: var(--line);
+      font-weight: 600;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    .video-wrap {
+      position: relative;
+      background: #000;
+      aspect-ratio: 16 / 9;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+      background: #000;
+    }
+
+    .time-display {
+      font-feature-settings: "tnum";
+      font-variant-numeric: tabular-nums;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .status {
+      border-radius: 14px;
+      padding: 12px 14px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .status.good { color: var(--good); }
+    .status.warn { color: var(--warn); }
+    .status.bad { color: var(--bad); }
+
+    .preview-wrap {
+      display: grid;
+      gap: 12px;
+    }
+
+    .preview-box {
+      width: 100%;
+      min-height: 180px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      background: var(--panel-2);
+      overflow: hidden;
+    }
+
+    .preview-box img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .hint {
+      font-size: 13px;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .hidden { display: none !important; }
+
+    footer {
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 6px 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="card section grid">
+      <div>
+        <h1>影片擷取照片工具</h1>
+        <p class="sub">單支影片、單張擷取、原始解析度輸出、JPEG 高品質、盡量保留影片中的日期與位置到照片 EXIF。</p>
+      </div>
+      <div class="row">
+        <label class="file-label" for="videoInput">選擇影片</label>
+        <input id="videoInput" type="file" accept="video/*" />
+        <span id="fileNamePill" class="pill">尚未選擇影片</span>
+      </div>
+      <div id="statusBox" class="status">請先選擇影片。</div>
+    </section>
+
+    <section class="card section grid">
+      <h2>影片</h2>
+      <div class="video-wrap">
+        <video id="video" playsinline preload="metadata" controls></video>
+      </div>
+      <div class="row" style="justify-content: space-between;">
+        <span class="time-display" id="timeDisplay">00:00.000 / 00:00.000</span>
+        <span class="pill" id="resolutionPill">解析度：--</span>
+      </div>
+      <div class="grid">
+        <input id="timeSlider" type="range" min="0" max="0" step="0.001" value="0" disabled />
+        <div class="row">
+          <button class="secondary" data-jump="-1" disabled>-1 秒</button>
+          <button class="secondary" data-jump="-0.1" disabled>-0.1 秒</button>
+          <button class="secondary" data-jump="0.1" disabled>+0.1 秒</button>
+          <button class="secondary" data-jump="1" disabled>+1 秒</button>
+          <button id="captureBtn" disabled>擷取目前畫面</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card section grid">
+      <h2>影片中繼資料</h2>
+      <div class="meta-grid">
+        <div class="meta-item">
+          <div class="meta-label">日期</div>
+          <div class="meta-value" id="dateValue">尚未讀取</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">位置</div>
+          <div class="meta-value" id="locationValue">尚未讀取</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">擷取時間點</div>
+          <div class="meta-value" id="frameTimeValue">00:00.000</div>
+        </div>
+        <div class="meta-item">
+          <div class="meta-label">輸出格式</div>
+          <div class="meta-value">JPEG（高品質）</div>
+        </div>
+      </div>
+      <p class="hint">若原始影片沒有日期或 GPS 位置，輸出的照片就不會憑空新增這些欄位。某些 iPhone / Safari 匯入流程也可能讓位置資料無法被網頁端讀到。</p>
+    </section>
+
+    <section class="card section preview-wrap">
+      <h2>擷取預覽</h2>
+      <div class="preview-box">
+        <img id="previewImage" alt="擷取預覽" class="hidden" />
+        <p id="previewPlaceholder" class="sub">還沒有擷取照片</p>
+      </div>
+      <div class="row">
+        <button id="downloadBtn" disabled>下載照片</button>
+        <span class="pill" id="downloadNamePill">檔名：--</span>
+      </div>
+    </section>
+
+    <footer>
+      這個版本使用瀏覽器本機處理影片與圖片，不會把檔案上傳到伺服器。
+    </footer>
+  </main>
+
+  <canvas id="captureCanvas" class="hidden"></canvas>
+
+  <script src="https://unpkg.com/mediainfo.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/piexifjs"></script>
+  <script>
+    const elements = {
+      input: document.getElementById('videoInput'),
+      video: document.getElementById('video'),
+      slider: document.getElementById('timeSlider'),
+      timeDisplay: document.getElementById('timeDisplay'),
+      resolutionPill: document.getElementById('resolutionPill'),
+      captureBtn: document.getElementById('captureBtn'),
+      downloadBtn: document.getElementById('downloadBtn'),
+      previewImage: document.getElementById('previewImage'),
+      previewPlaceholder: document.getElementById('previewPlaceholder'),
+      canvas: document.getElementById('captureCanvas'),
+      statusBox: document.getElementById('statusBox'),
+      fileNamePill: document.getElementById('fileNamePill'),
+      dateValue: document.getElementById('dateValue'),
+      locationValue: document.getElementById('locationValue'),
+      frameTimeValue: document.getElementById('frameTimeValue'),
+      downloadNamePill: document.getElementById('downloadNamePill'),
+      jumpButtons: Array.from(document.querySelectorAll('[data-jump]')),
+    };
+
+    const state = {
+      file: null,
+      objectUrl: null,
+      mediaInfo: null,
+      metadata: {
+        dateText: null,
+        isoDate: null,
+        locationText: null,
+        lat: null,
+        lng: null,
+        altitude: null,
+      },
+      capturedDataUrl: null,
+      capturedBlobUrl: null,
+      outputFileName: null,
+      isSeeking: false,
+    };
+
+    function setStatus(text, tone = 'default') {
+      elements.statusBox.textContent = text;
+      elements.statusBox.className = `status ${tone === 'default' ? '' : tone}`.trim();
+    }
+
+    function enableVideoControls(enabled) {
+      elements.slider.disabled = !enabled;
+      elements.captureBtn.disabled = !enabled;
+      elements.jumpButtons.forEach((button) => {
+        button.disabled = !enabled;
+      });
+    }
+
+    function formatSeconds(seconds) {
+      if (!Number.isFinite(seconds)) return '00:00.000';
+      const safe = Math.max(0, seconds);
+      const minutes = Math.floor(safe / 60);
+      const secs = Math.floor(safe % 60);
+      const ms = Math.round((safe - Math.floor(safe)) * 1000);
+      return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${String(ms).padStart(3, '0')}`;
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max);
+    }
+
+    function updateTimeUi() {
+      const current = Number(elements.video.currentTime || 0);
+      const duration = Number(elements.video.duration || 0);
+      elements.slider.value = current;
+      elements.timeDisplay.textContent = `${formatSeconds(current)} / ${formatSeconds(duration)}`;
+      elements.frameTimeValue.textContent = formatSeconds(current);
+    }
+
+    function resetPreview() {
+      elements.previewImage.src = '';
+      elements.previewImage.classList.add('hidden');
+      elements.previewPlaceholder.classList.remove('hidden');
+      elements.downloadBtn.disabled = true;
+      elements.downloadNamePill.textContent = '檔名：--';
+      state.capturedDataUrl = null;
+      if (state.capturedBlobUrl) {
+        URL.revokeObjectURL(state.capturedBlobUrl);
+        state.capturedBlobUrl = null;
+      }
+      state.outputFileName = null;
+    }
+
+    function resetMetadataUi() {
+      elements.dateValue.textContent = '尚未讀取';
+      elements.locationValue.textContent = '尚未讀取';
+      elements.resolutionPill.textContent = '解析度：--';
+    }
+
+    function deepEntries(value, parentPath = '') {
+      const out = [];
+      if (Array.isArray(value)) {
+        value.forEach((item, index) => {
+          out.push(...deepEntries(item, `${parentPath}[${index}]`));
+        });
+        return out;
+      }
+      if (value && typeof value === 'object') {
+        Object.entries(value).forEach(([key, val]) => {
+          const path = parentPath ? `${parentPath}.${key}` : key;
+          if (val && typeof val === 'object') {
+            out.push(...deepEntries(val, path));
+          } else {
+            out.push({ path, key, value: val });
+          }
+        });
+      }
+      return out;
+    }
+
+    function parseDateCandidate(raw) {
+      if (!raw || typeof raw !== 'string') return null;
+      const text = raw.trim();
+      if (!text) return null;
+      let parsed = new Date(text);
+      if (Number.isNaN(parsed.getTime())) {
+        const fixed = text.replace(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/, '$1-$2-$3T$4:$5:$6');
+        parsed = new Date(fixed);
+      }
+      if (Number.isNaN(parsed.getTime())) return null;
+      return parsed;
+    }
+
+    function toExifDate(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      const hh = String(date.getHours()).padStart(2, '0');
+      const mm = String(date.getMinutes()).padStart(2, '0');
+      const ss = String(date.getSeconds()).padStart(2, '0');
+      return `${y}:${m}:${d} ${hh}:${mm}:${ss}`;
+    }
+
+    function pickBestDate(resultObject, file) {
+      const preferredKeyOrder = [
+        'Recorded_Date',
+        'Tagged_Date',
+        'Encoded_Date',
+        'File_Created_Date',
+        'Mastered_Date',
+        'CreationDate',
+        'Date',
+      ];
+
+      const entries = deepEntries(resultObject);
+      const exactMatches = [];
+      const fuzzyMatches = [];
+
+      for (const entry of entries) {
+        if (typeof entry.value !== 'string') continue;
+        const parsed = parseDateCandidate(entry.value);
+        if (!parsed) continue;
+        if (preferredKeyOrder.includes(entry.key)) {
+          exactMatches.push({ rank: preferredKeyOrder.indexOf(entry.key), parsed, raw: entry.value, path: entry.path });
+        } else if (/date|time/i.test(entry.key)) {
+          fuzzyMatches.push({ rank: 999, parsed, raw: entry.value, path: entry.path });
+        }
+      }
+
+      const best = exactMatches.sort((a, b) => a.rank - b.rank)[0] || fuzzyMatches[0];
+      if (best) {
+        return {
+          date: best.parsed,
+          label: best.raw,
+          source: best.path,
+          fromFileLastModified: false,
+        };
+      }
+
+      if (file && Number.isFinite(file.lastModified)) {
+        const fallbackDate = new Date(file.lastModified);
+        if (!Number.isNaN(fallbackDate.getTime())) {
+          return {
+            date: fallbackDate,
+            label: `${fallbackDate.toLocaleString('zh-TW')}（檔案修改時間）`,
+            source: 'file.lastModified',
+            fromFileLastModified: true,
+          };
+        }
+      }
+
+      return null;
+    }
+
+    function parseIso6709(text) {
+      if (typeof text !== 'string') return null;
+      const match = text.trim().match(/^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)?\/?$/);
+      if (!match) return null;
+      return {
+        lat: Number(match[1]),
+        lng: Number(match[2]),
+        altitude: match[3] ? Number(match[3]) : null,
+        raw: text.trim(),
+      };
+    }
+
+    function pickBestLocation(resultObject) {
+      const entries = deepEntries(resultObject);
+
+      const isoMatch = entries.find((entry) => typeof entry.value === 'string' && parseIso6709(entry.value));
+      if (isoMatch) {
+        const parsed = parseIso6709(isoMatch.value);
+        return {
+          ...parsed,
+          label: parsed.altitude == null
+            ? `${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}`
+            : `${parsed.lat.toFixed(6)}, ${parsed.lng.toFixed(6)}, 高度 ${parsed.altitude.toFixed(2)}m`,
+          source: isoMatch.path,
+        };
+      }
+
+      let lat = null;
+      let lng = null;
+      let altitude = null;
+      for (const entry of entries) {
+        if (entry.value == null) continue;
+        const value = typeof entry.value === 'number' ? entry.value : Number(entry.value);
+        if (!Number.isFinite(value)) continue;
+        const key = entry.key.toLowerCase();
+        if (lat == null && /latitude|gpslatitude/.test(key)) lat = value;
+        if (lng == null && /longitude|gpslongitude/.test(key)) lng = value;
+        if (altitude == null && /altitude|gpsaltitude/.test(key)) altitude = value;
+      }
+
+      if (lat != null && lng != null) {
+        return {
+          lat,
+          lng,
+          altitude,
+          label: altitude == null
+            ? `${lat.toFixed(6)}, ${lng.toFixed(6)}`
+            : `${lat.toFixed(6)}, ${lng.toFixed(6)}, 高度 ${altitude.toFixed(2)}m`,
+          source: 'latitude/longitude fields',
+        };
+      }
+
+      const fallbackText = entries.find((entry) => {
+        if (typeof entry.value !== 'string') return false;
+        return /location|gps/i.test(entry.key) && entry.value.trim();
+      });
+
+      if (fallbackText) {
+        return {
+          lat: null,
+          lng: null,
+          altitude: null,
+          label: fallbackText.value.trim(),
+          source: fallbackText.path,
+        };
+      }
+
+      return null;
+    }
+
+    function updateMetadataUi() {
+      elements.dateValue.textContent = state.metadata.dateText || '原影片沒有可用日期';
+      elements.locationValue.textContent = state.metadata.locationText || '原影片沒有可用位置';
+    }
+
+    async function getMediaInfoInstance() {
+      if (state.mediaInfo) return state.mediaInfo;
+      state.mediaInfo = await mediaInfoFactory({ format: 'object', full: true });
+      return state.mediaInfo;
+    }
+
+    async function analyzeMetadata(file) {
+      try {
+        setStatus('正在讀取影片中繼資料…', 'default');
+        const mediainfo = await getMediaInfoInstance();
+        const result = await mediainfo.analyzeData(file.size, async (chunkSize, offset) => {
+          const buffer = await file.slice(offset, offset + chunkSize).arrayBuffer();
+          return new Uint8Array(buffer);
+        });
+
+        const pickedDate = pickBestDate(result, file);
+        const pickedLocation = pickBestLocation(result);
+
+        state.metadata.dateText = pickedDate?.label || null;
+        state.metadata.isoDate = pickedDate?.date ? toExifDate(pickedDate.date) : null;
+        state.metadata.locationText = pickedLocation?.label || null;
+        state.metadata.lat = Number.isFinite(pickedLocation?.lat) ? pickedLocation.lat : null;
+        state.metadata.lng = Number.isFinite(pickedLocation?.lng) ? pickedLocation.lng : null;
+        state.metadata.altitude = Number.isFinite(pickedLocation?.altitude) ? pickedLocation.altitude : null;
+        updateMetadataUi();
+
+        const gotDate = Boolean(state.metadata.isoDate);
+        const gotLocation = state.metadata.lat != null && state.metadata.lng != null;
+        if (gotDate && gotLocation) {
+          setStatus('影片已載入，可以擷取。已讀到日期與位置。', 'good');
+        } else if (gotDate || state.metadata.locationText) {
+          setStatus('影片已載入，可以擷取。已讀到部分中繼資料。', 'warn');
+        } else {
+          setStatus('影片已載入，可以擷取。原影片未讀到可寫入的日期 / GPS 位置。', 'warn');
+        }
+      } catch (error) {
+        console.error(error);
+        state.metadata = {
+          dateText: null,
+          isoDate: null,
+          locationText: null,
+          lat: null,
+          lng: null,
+          altitude: null,
+        };
+        updateMetadataUi();
+        setStatus('影片已載入，但中繼資料讀取失敗。仍可擷取照片。', 'warn');
+      }
+    }
+
+    function setVideoSource(file) {
+      if (state.objectUrl) {
+        URL.revokeObjectURL(state.objectUrl);
+      }
+      state.objectUrl = URL.createObjectURL(file);
+      elements.video.src = state.objectUrl;
+      elements.video.load();
+      elements.fileNamePill.textContent = file.name;
+    }
+
+    function buildOutputFileName() {
+      const original = (state.file?.name || 'frame').replace(/\.[^.]+$/, '');
+      const time = formatSeconds(elements.video.currentTime || 0).replace(':', '-').replace('.', '-');
+      return `${original}_frame_${time}.jpg`;
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const [header, base64] = dataUrl.split(',');
+      const mimeMatch = header.match(/data:(.*?);base64/);
+      const mime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mime });
+    }
+
+    function buildExifDataUrl(jpegDataUrl) {
+      const zeroth = {};
+      const exif = {};
+      const gps = {};
+
+      zeroth[piexif.ImageIFD.Software] = '影片擷取照片工具';
+      zeroth[piexif.ImageIFD.DateTime] = state.metadata.isoDate || toExifDate(new Date());
+      zeroth[piexif.ImageIFD.ImageDescription] = `影片時間點 ${formatSeconds(elements.video.currentTime || 0)}`;
+
+      if (state.metadata.isoDate) {
+        exif[piexif.ExifIFD.DateTimeOriginal] = state.metadata.isoDate;
+        exif[piexif.ExifIFD.DateTimeDigitized] = state.metadata.isoDate;
+      }
+
+      if (state.metadata.lat != null && state.metadata.lng != null) {
+        gps[piexif.GPSIFD.GPSVersionID] = [2, 3, 0, 0];
+        gps[piexif.GPSIFD.GPSLatitudeRef] = state.metadata.lat < 0 ? 'S' : 'N';
+        gps[piexif.GPSIFD.GPSLatitude] = piexif.GPSHelper.degToDmsRational(state.metadata.lat);
+        gps[piexif.GPSIFD.GPSLongitudeRef] = state.metadata.lng < 0 ? 'W' : 'E';
+        gps[piexif.GPSIFD.GPSLongitude] = piexif.GPSHelper.degToDmsRational(state.metadata.lng);
+        if (state.metadata.altitude != null) {
+          gps[piexif.GPSIFD.GPSAltitudeRef] = state.metadata.altitude < 0 ? 1 : 0;
+          gps[piexif.GPSIFD.GPSAltitude] = [Math.round(Math.abs(state.metadata.altitude) * 100), 100];
+        }
+      }
+
+      const exifObj = { '0th': zeroth, Exif: exif, GPS: gps };
+      const exifBytes = piexif.dump(exifObj);
+      return piexif.insert(exifBytes, jpegDataUrl);
+    }
+
+    function drawCurrentFrame() {
+      const canvas = elements.canvas;
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const width = elements.video.videoWidth;
+      const height = elements.video.videoHeight;
+      canvas.width = width;
+      canvas.height = height;
+      ctx.drawImage(elements.video, 0, 0, width, height);
+      return canvas.toDataURL('image/jpeg', 1.0);
+    }
+
+    function waitForEvent(target, eventName) {
+      return new Promise((resolve) => {
+        const handler = () => {
+          target.removeEventListener(eventName, handler);
+          resolve();
+        };
+        target.addEventListener(eventName, handler, { once: true });
+      });
+    }
+
+    async function ensureFrameReady() {
+      if (elements.video.readyState < 2) {
+        await waitForEvent(elements.video, 'loadeddata');
+      }
+      if (state.isSeeking) {
+        await waitForEvent(elements.video, 'seeked');
+      }
+      if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) {
+        await new Promise((resolve) => {
+          elements.video.requestVideoFrameCallback(() => resolve());
+        });
+      } else {
+        await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+      }
+    }
+
+    async function captureFrame() {
+      try {
+        elements.captureBtn.disabled = true;
+        setStatus('正在擷取目前畫面…', 'default');
+        await ensureFrameReady();
+        let dataUrl = drawCurrentFrame();
+        dataUrl = buildExifDataUrl(dataUrl);
+        state.capturedDataUrl = dataUrl;
+        const blob = dataUrlToBlob(dataUrl);
+        if (state.capturedBlobUrl) {
+          URL.revokeObjectURL(state.capturedBlobUrl);
+        }
+        state.capturedBlobUrl = URL.createObjectURL(blob);
+        state.outputFileName = buildOutputFileName();
+        elements.previewImage.src = state.capturedBlobUrl;
+        elements.previewImage.classList.remove('hidden');
+        elements.previewPlaceholder.classList.add('hidden');
+        elements.downloadBtn.disabled = false;
+        elements.downloadNamePill.textContent = `檔名：${state.outputFileName}`;
+        setStatus('擷取完成，可以下載照片。', 'good');
+      } catch (error) {
+        console.error(error);
+        setStatus('擷取失敗，請再試一次。', 'bad');
+      } finally {
+        elements.captureBtn.disabled = false;
+      }
+    }
+
+    function downloadCapture() {
+      if (!state.capturedBlobUrl || !state.outputFileName) return;
+      const link = document.createElement('a');
+      link.href = state.capturedBlobUrl;
+      link.download = state.outputFileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setStatus('已開始下載照片。', 'good');
+    }
+
+    elements.input.addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      resetPreview();
+      resetMetadataUi();
+      state.file = file;
+      state.metadata = {
+        dateText: null,
+        isoDate: null,
+        locationText: null,
+        lat: null,
+        lng: null,
+        altitude: null,
+      };
+      setVideoSource(file);
+      setStatus('正在載入影片…', 'default');
+    });
+
+    elements.video.addEventListener('loadedmetadata', () => {
+      elements.slider.min = 0;
+      elements.slider.max = Number.isFinite(elements.video.duration) ? elements.video.duration : 0;
+      elements.slider.step = 0.001;
+      updateTimeUi();
+      elements.resolutionPill.textContent = `解析度：${elements.video.videoWidth} × ${elements.video.videoHeight}`;
+      enableVideoControls(true);
+      analyzeMetadata(state.file);
+    });
+
+    elements.video.addEventListener('timeupdate', updateTimeUi);
+    elements.video.addEventListener('loadeddata', updateTimeUi);
+    elements.video.addEventListener('seeked', () => {
+      state.isSeeking = false;
+      updateTimeUi();
+    });
+    elements.video.addEventListener('seeking', () => {
+      state.isSeeking = true;
+      updateTimeUi();
+    });
+
+    elements.slider.addEventListener('input', () => {
+      const newTime = Number(elements.slider.value);
+      if (Number.isFinite(newTime)) {
+        elements.video.currentTime = newTime;
+        updateTimeUi();
+      }
+    });
+
+    elements.jumpButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const delta = Number(button.dataset.jump);
+        const duration = Number(elements.video.duration || 0);
+        const nextTime = clamp((elements.video.currentTime || 0) + delta, 0, duration);
+        elements.video.currentTime = nextTime;
+        updateTimeUi();
+      });
+    });
+
+    elements.captureBtn.addEventListener('click', captureFrame);
+    elements.downloadBtn.addEventListener('click', downloadCapture);
+
+    window.addEventListener('beforeunload', () => {
+      if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
+      if (state.capturedBlobUrl) URL.revokeObjectURL(state.capturedBlobUrl);
+      if (state.mediaInfo) {
+        try {
+          state.mediaInfo.close();
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
